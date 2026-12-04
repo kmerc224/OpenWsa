@@ -1,4 +1,6 @@
 # Builds 100% open-source OpenWsaProxy.dll (COM MIDL Proxy/Stub) replacing Microsoft WsaProxy.dll.
+# Optional -VCVarsPath overrides the vcvars64.bat location (used by CI where VS is Enterprise, not BuildTools).
+param([string]$VCVarsPath)
 $ErrorActionPreference = 'Stop'
 
 $proxyDir = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -6,10 +8,25 @@ $outDir = Join-Path $proxyDir 'bin\x64\Release'
 $genDir = Join-Path $proxyDir 'obj\x64\Release'
 New-Item -ItemType Directory -Force -Path $outDir, $genDir | Out-Null
 
-$vcvars = 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat'
+$vcvars = $VCVarsPath
+if (-not $vcvars -or -not (Test-Path $vcvars)) {
+    $vcvars = 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat'
+}
+if (-not (Test-Path $vcvars)) {
+    # Fallback: locate any VS2022 installation via vswhere (Enterprise / Professional / Community / BuildTools).
+    $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+    if (Test-Path $vswhere) {
+        $vsRoot = & $vswhere -latest -products * -property installationPath | Select-Object -First 1
+        if ($vsRoot) {
+            $candidate = Join-Path $vsRoot 'VC\Auxiliary\Build\vcvars64.bat'
+            if (Test-Path $candidate) { $vcvars = $candidate }
+        }
+    }
+}
 if (-not (Test-Path $vcvars)) {
     throw "vcvars64.bat not found at $vcvars"
 }
+Write-Host "Using vcvars64: $vcvars"
 
 $cmd = @"
 call "$vcvars" >nul
