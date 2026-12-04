@@ -27,6 +27,13 @@ import shutil
 import sys
 from pathlib import Path
 
+# GitHub Actions on Windows defaults stdout to cp1252; our status messages
+# contain Chinese text and would raise UnicodeEncodeError. Force UTF-8.
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
 # 每个补丁: (相对路径, 期望的原片段, 替换后片段, 说明)
 PATCHES = [
     (

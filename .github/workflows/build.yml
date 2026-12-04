@@ -56,6 +56,12 @@ jobs:
             "BUILD_DIR=$env:GITHUB_WORKSPACE" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           }
 
+      - name: Ensure build-time binary assets
+        shell: pwsh
+        run: |
+          Set-Location $env:GITHUB_WORKSPACE
+          python scripts/ensure_build_assets.py --root $env:BUILD_DIR
+
       - name: Build host binaries (6 projects, Release x64)
         shell: pwsh
         run: |
