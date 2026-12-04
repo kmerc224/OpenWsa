@@ -65,6 +65,17 @@ def make_png_1x1() -> bytes:
     )
 
 
+def make_ttf_placeholder() -> bytes:
+    """Minimal sfnt (TrueType) header placeholder for build-time Content copy.
+
+    The real WSAIcons.ttf is a proprietary binary excluded from git. CI only
+    needs the file to exist so MSBuild's CopyToOutputDirectory succeeds; the
+    font is not parsed during compilation.
+    """
+    # sfnt version 1.0, zero tables -> 12-byte header
+    return struct.pack(">IHHHH", 0x00010000, 0, 0, 0, 0)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True, type=Path, help="Repository root")
@@ -78,6 +89,7 @@ def main():
         "Wide310x150Logo.png", "SplashScreen.png",
     ):
         targets.append((assets / name, make_png_1x1()))
+    targets.append((assets / "Fonts" / "WSAIcons.ttf", make_ttf_placeholder()))
 
     for target, data in targets:
         target.parent.mkdir(parents=True, exist_ok=True)
