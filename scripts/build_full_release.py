@@ -38,6 +38,18 @@ HOST_BINARIES = (
     "OpenWsaDeviceHost.exe", "OpenWsaRecovery.exe", "OpenWsaMediaProxy.exe",
     "OpenWsaProxy.dll",
 )
+# The upstream v2.3.0 packages keep the original WSA names for three host
+# components, while this repository builds them with an "OpenWsa" prefix.
+BINARY_ALIASES = {
+    "WsaClient.exe": "OpenWsaClient.exe",
+    "WsaService.exe": "OpenWsaService.exe",
+    "WsaProxy.dll": "OpenWsaProxy.dll",
+}
+# Every host component that must be replaced inside each upstream zip.
+EXPECTED_ZIP_BINARIES = (
+    "OpenWsaSettings.exe", "OpenWsaDeviceHost.exe", "OpenWsaMediaProxy.exe",
+    "OpenWsaRecovery.exe", "WsaClient.exe", "WsaService.exe", "WsaProxy.dll",
+)
 
 
 def sha256(path: Path) -> str:
@@ -70,17 +82,24 @@ def collect_binaries(bin_dir: Path) -> dict:
 
 def rebuild(zip_path: Path, out_path: Path, binaries: dict, suffix: str) -> None:
     print(f"[REBUILD] {zip_path.name} -> {out_path.name}", flush=True)
-    replaced = []
+    replaced = set()
     with zipfile.ZipFile(zip_path, "r") as zin, \
          zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as zout:
         for item in zin.infolist():
             data = zin.read(item.filename)
             name = Path(item.filename).name
-            if name in binaries:
-                data = binaries[name].read_bytes()
-                replaced.append(name)
+            source_name = name if name in binaries else BINARY_ALIASES.get(name)
+            if source_name and source_name in binaries:
+                data = binaries[source_name].read_bytes()
+                replaced.add(name)
             zout.writestr(item, data)
-    print(f"  replaced: {', '.join(sorted(replaced))}", flush=True)
+    missing = [n for n in EXPECTED_ZIP_BINARIES if n not in replaced]
+    print(f"  replaced ({len(replaced)}): {', '.join(sorted(replaced))}", flush=True)
+    if missing:
+        raise RuntimeError(
+            f"{zip_path.name}: host binaries not found in upstream zip: "
+            + ", ".join(missing)
+        )
     print(f"  -> {out_path.stat().st_size / 1024**3:.2f} GB", flush=True)
 
 
