@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -112,9 +112,28 @@ jobs:
           }
           Get-ChildItem $stage -File | Select-Object Name, Length
 
-      - name: Upload binaries
+      - name: Upload binaries artifact
         uses: actions/upload-artifact@v4
         with:
           name: OpenWsa-binaries-${{ matrix.variant }}
           path: stage-${{ matrix.variant }}/*
           if-no-files-found: error
+
+      - name: Build full installable packages
+        if: github.event_name == 'workflow_dispatch' && matrix.variant == 'win10'
+        shell: pwsh
+        run: |
+          $suffix = if ($env:VARIANT -eq 'win10') { 'Win10' } else { 'Win11' }
+          python scripts/build_full_release.py --bin-dir $env:BUILD_DIR --out-dir "full-$env:VARIANT" --suffix $suffix
+
+      - name: Publish full packages to GitHub Release
+        if: github.event_name == 'workflow_dispatch' && matrix.variant == 'win10'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: win10-${{ github.run_number }}
+          name: OpenWsa Win10 (${{ github.run_number }})
+          files: |
+            full-${{ matrix.variant }}/*.zip
+            full-${{ matrix.variant }}/SHA256SUMS.txt
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
